@@ -26,6 +26,26 @@ updates:
       - dependency-name: 'typescript'
         update-types:
           - 'version-update:semver-major'
+      # @iobroker/adapter-react-v5 pins peer deps to React 18 and MUI 6.
+      # Remove once a release supports newer majors.
+      - dependency-name: '@mui/material'
+        update-types:
+          - 'version-update:semver-major'
+      - dependency-name: '@mui/icons-material'
+        update-types:
+          - 'version-update:semver-major'
+      - dependency-name: 'react'
+        update-types:
+          - 'version-update:semver-major'
+      - dependency-name: 'react-dom'
+        update-types:
+          - 'version-update:semver-major'
+      - dependency-name: '@types/react'
+        update-types:
+          - 'version-update:semver-major'
+      - dependency-name: '@types/react-dom'
+        update-types:
+          - 'version-update:semver-major'
 
   - package-ecosystem: 'github-actions'
     directory: '/'

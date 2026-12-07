@@ -507,7 +507,11 @@ describe('GoveeService', () => {
 
         it('should track devices independently', () => {
             GoveeServiceTestHelper.simulateUdpMessage(service, scanMessage, '1.2.3.4');
-            GoveeServiceTestHelper.simulateUdpMessage(service, scanMessage, '1.2.3.5');
+            GoveeServiceTestHelper.simulateUdpMessage(
+                service,
+                { msg: { cmd: 'scan', data: { device: 'Lamp2', sku: 'H6008' } } },
+                '1.2.3.5',
+            );
             for (let i = 0; i <= limit; i++) {
                 service.refreshAllDevices();
                 GoveeServiceTestHelper.simulateUdpMessage(service, statusMessage, '1.2.3.5');
@@ -515,6 +519,33 @@ describe('GoveeService', () => {
             expect(onlineEvents.filter(e => !e.online)).to.deep.equal([
                 { deviceName: 'Lamp', ip: '1.2.3.4', online: false },
             ]);
+        });
+
+        it('should keep a device online after it moved to another IP', () => {
+            GoveeServiceTestHelper.simulateUdpMessage(service, scanMessage, '1.2.3.4');
+            GoveeServiceTestHelper.simulateUdpMessage(service, scanMessage, '1.2.3.5');
+            for (let i = 0; i <= limit + 2; i++) {
+                service.refreshAllDevices();
+                GoveeServiceTestHelper.simulateUdpMessage(service, statusMessage, '1.2.3.5');
+            }
+            expect(onlineEvents.filter(e => !e.online)).to.be.empty;
+            // The old IP is no longer polled
+            const requestStub = service.requestDeviceStatus as sinon.SinonStub;
+            expect(requestStub.calledWith('1.2.3.4')).to.be.false;
+        });
+
+        it('should hand over reachability when a scan identifies a manual device', () => {
+            service.addManualDevices(['192.168.1.50']);
+            GoveeServiceTestHelper.simulateUdpMessage(service, statusMessage, '192.168.1.50');
+            GoveeServiceTestHelper.simulateUdpMessage(service, scanMessage, '192.168.1.50');
+            expect(onlineEvents).to.deep.equal([
+                { deviceName: 'Manual_192_168_1_50', ip: '192.168.1.50', online: true },
+                { deviceName: 'Manual_192_168_1_50', ip: '192.168.1.50', online: false },
+                { deviceName: 'Lamp', ip: '192.168.1.50', online: true },
+            ]);
+            // The new name goes offline normally
+            missRefreshes(limit + 1);
+            expect(onlineEvents.at(-1)).to.deep.equal({ deviceName: 'Lamp', ip: '192.168.1.50', online: false });
         });
     });
 

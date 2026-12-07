@@ -222,7 +222,7 @@ export class GoveeService extends EventEmitter {
                         this.options.forbiddenChars ?? /[^a-zA-Z0-9_-]/g,
                         '_',
                     );
-                    this.devices[remote.address] = deviceName;
+                    this.assignDevice(remote.address, deviceName);
                     if (this.options.extendedLogging && !this.loggedDevices.includes(remote.address.toString())) {
                         this.options.logger?.info(
                             `Discovered device: ${deviceName} at ${remote.address} (model: ${messageObject.msg.data.sku})`,
@@ -271,6 +271,51 @@ export class GoveeService extends EventEmitter {
             this.unansweredRequests[ip] = unanswered + 1;
             this.requestDeviceStatus(ip);
         }
+    }
+
+    /**
+     * Store which device answers at an IP address. Reachability is tracked per IP, so the
+     * bookkeeping has to follow when a device moves to another IP or an IP gets another name.
+     *
+     * @param ip The IP address the device answered from.
+     * @param deviceName The sanitized device name.
+     */
+    private assignDevice(ip: string, deviceName: string): void {
+        // The device moved to this IP (e.g. a new DHCP lease): stop polling the old one, otherwise
+        // its unanswered requests would report the device offline although it answers here
+        for (const otherIp in this.devices) {
+            if (otherIp !== ip && this.devices[otherIp] === deviceName) {
+                this.forgetDevice(otherIp);
+            }
+        }
+
+        // Another name answers at this IP (e.g. a manual entry the scan now identifies): the old
+        // name no longer gets updates, so report it offline and start fresh for the new name
+        const previousName = this.devices[ip];
+        if (previousName !== undefined && previousName !== deviceName) {
+            if (this.online[ip]) {
+                this.emit('deviceOnlineChange', {
+                    deviceName: previousName,
+                    ip,
+                    online: false,
+                } satisfies DeviceOnlineEvent);
+            }
+            this.forgetDevice(ip);
+        }
+
+        this.devices[ip] = deviceName;
+    }
+
+    /**
+     * Drop all state kept for an IP address.
+     *
+     * @param ip The IP address of the device.
+     */
+    private forgetDevice(ip: string): void {
+        delete this.devices[ip];
+        delete this.unansweredRequests[ip];
+        delete this.online[ip];
+        delete this.lastStatusLog[ip];
     }
 
     /**

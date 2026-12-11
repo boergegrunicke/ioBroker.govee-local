@@ -355,17 +355,36 @@ export class GoveeLocal extends utils.Adapter {
             },
             native: {},
         });
+        // typedetector (vis, iot) only detects reachability via indicator.maintenance.unreach
+        await this.setObjectNotExistsAsync(`${deviceName}.deviceInfo.unreachable`, {
+            type: 'state',
+            common: {
+                name: 'Device is unreachable',
+                type: 'boolean',
+                role: 'indicator.maintenance.unreach',
+                read: true,
+                write: false,
+                desc: 'Inverse of deviceInfo.online',
+            },
+            native: {},
+        });
         await this.updateStateAsync(`${deviceName}.deviceInfo.online`, online);
+        await this.updateStateAsync(`${deviceName}.deviceInfo.unreachable`, !online);
     }
 
     /**
-     * Sets the online state of all known devices to false.
+     * Marks all known devices as offline: online false, unreachable true.
      */
     private async setAllDevicesOffline(): Promise<void> {
-        const states = await this.getStatesAsync('*.deviceInfo.online');
-        for (const [id, state] of Object.entries(states ?? {})) {
-            if (state?.val !== false || !state.ack) {
-                await this.setState(id, { val: false, ack: true });
+        for (const [pattern, val] of [
+            ['*.deviceInfo.online', false],
+            ['*.deviceInfo.unreachable', true],
+        ] as const) {
+            const states = await this.getStatesAsync(pattern);
+            for (const [id, state] of Object.entries(states ?? {})) {
+                if (state?.val !== val || !state.ack) {
+                    await this.setState(id, { val, ack: true });
+                }
             }
         }
     }

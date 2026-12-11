@@ -108,18 +108,35 @@ describe('GoveeLocal Integration Tests', () => {
             role: 'indicator.reachable',
             write: false,
         });
-        expect(updateStateStub.firstCall.args).to.deep.equal(['TestLamp.deviceInfo.online', true]);
-        expect(updateStateStub.secondCall.args).to.deep.equal(['TestLamp.deviceInfo.online', false]);
+        expect(setObjectStub.calledWith('TestLamp.deviceInfo.unreachable')).to.be.true;
+        const unreachObject = setObjectStub.getCalls().find(c => c.args[0] === 'TestLamp.deviceInfo.unreachable');
+        expect(unreachObject?.args[1].common).to.include({
+            type: 'boolean',
+            role: 'indicator.maintenance.unreach',
+            write: false,
+        });
+        expect(updateStateStub.getCalls().map(c => c.args)).to.deep.equal([
+            ['TestLamp.deviceInfo.online', true],
+            ['TestLamp.deviceInfo.unreachable', false],
+            ['TestLamp.deviceInfo.online', false],
+            ['TestLamp.deviceInfo.unreachable', true],
+        ]);
     });
 
     it('should reset stale online states before starting the service', async () => {
         const calls: string[] = [];
         (adapter as any).setObjectNotExists = sinon.stub();
         (adapter as any).subscribeStates = sinon.stub();
-        (adapter as any).getStatesAsync = sinon.stub().resolves({
+        const getStatesStub = sinon.stub();
+        getStatesStub.withArgs('*.deviceInfo.online').resolves({
             'govee-local.0.LampA.deviceInfo.online': { val: true, ack: true },
             'govee-local.0.LampB.deviceInfo.online': { val: false, ack: true },
         });
+        getStatesStub.withArgs('*.deviceInfo.unreachable').resolves({
+            'govee-local.0.LampA.deviceInfo.unreachable': { val: false, ack: true },
+            'govee-local.0.LampB.deviceInfo.unreachable': { val: true, ack: true },
+        });
+        (adapter as any).getStatesAsync = getStatesStub;
         (adapter as any).setState = sinon.stub().callsFake((id: string) => {
             calls.push(`setState ${id}`);
             return Promise.resolve();
@@ -135,7 +152,11 @@ describe('GoveeLocal Integration Tests', () => {
         }
 
         // Only the stale "true" is rewritten, and before the service can report fresh values
-        expect(calls).to.deep.equal(['setState govee-local.0.LampA.deviceInfo.online', 'start']);
+        expect(calls).to.deep.equal([
+            'setState govee-local.0.LampA.deviceInfo.online',
+            'setState govee-local.0.LampA.deviceInfo.unreachable',
+            'start',
+        ]);
     });
 
     it('should handle device status update events', async () => {

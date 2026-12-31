@@ -68,7 +68,7 @@ Older entries are available in [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
 MIT License
 
-Copyright (c) 2025-2026 Børge Grunicke <apps@grunicke.com>
+Copyright (c) 2025-2027 Børge Grunicke <apps@grunicke.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
